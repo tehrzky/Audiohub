@@ -37,6 +37,8 @@ import { comeBackTo, comeBackDismissed, wantRecap, awayText } from '../lib/resur
 import { bookmarks } from '../lib/store.js';
 import { aiOn, aiReady } from '../lib/ai.js';
 import { rollTheme, previousLook } from '../lib/theme.js';
+import * as pod from '../sources/podcasts.js';
+import { playEpisode } from './Podcasts.jsx';
 
 // Picks for the banner: the user's own services first; free classics only as a fallback.
 // Shows the last banner instantly, then merges each service as it answers
@@ -502,6 +504,7 @@ function ContinueRow() {
   const open = (p) => {
     if (p.kind === 'text') return nav.push('reader', { book: p.book });
     nav.openOverlay('player');
+    if (p.book.source === 'pod') return player.playBook(p.book); // podcast: play directly, no audiobook lookup
     player.openAndPlay(p.book, getDetails);
   };
   const left = (p) => (p.kind === 'text' ? 'Reading' : p.total ? `${fmtDuration(p.total - p.global)} left` : 'Listening');
@@ -528,12 +531,7 @@ function ContinueRow() {
         {rest.length > 0 && (
           <button
             class="d-more"
-            onClick={() =>
-              import('./Library.jsx').then((m) => {
-                m.libView.set((v) => ({ ...v, tab: 'progress', where: 'all', open: true }));
-                nav.tab('library');
-              })
-            }
+            onClick={() => nav.tab('library')}
           >
             All {items.length} <Icon name="arrow" size={15} />
           </button>
@@ -706,6 +704,52 @@ function ThemeDice() {
   );
 }
 
+/** New episodes from your subscribed podcasts: one tap resumes. */
+function NewEpisodesRow() {
+  const subs = useStore(pod.podcasts).subs;
+  const [latest, setLatest] = useState(null);
+  useEffect(() => {
+    if (!subs.length) return setLatest([]);
+    let alive = true;
+    const saved = pod.cachedLatest();
+    if (saved.length) setLatest(saved);
+    pod
+      .refreshAll()
+      .then((r) => alive && setLatest(r))
+      .catch(() => {});
+    return () => (alive = false);
+  }, [subs.length]);
+  const eps = (latest || []).filter((e) => !pod.isPlayed(e) && !pod.isHidden(e)).slice(0, 6);
+  if (!eps.length) return null;
+  return (
+    <section class="d-sec">
+      <div class="d-head">
+        <span class="d-ico">
+          <Icon name="podcast" size={20} />
+        </span>
+        <h3>New episodes</h3>
+      </div>
+      <div class="lib-pod-grid">
+        {eps.map((ep) => {
+          const show = ep.podcast || { title: ep.show, feedUrl: ep.feedUrl };
+          return (
+            <button class="lib-card" key={ep.uid} onClick={() => playEpisode(ep, show)}>
+              <div class="lib-art">
+                {ep.image || show.cover ? <img src={pod.thumbUrl(ep.image || show.cover, 200)} alt="" loading="lazy" /> : <div class="ep-art-ph">♪</div>}
+              </div>
+              <b>{ep.title}</b>
+              <small>
+                {ep.show}
+                {ep.duration ? ` · ${fmtDuration(ep.duration)}` : ''}
+              </small>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 export function Home() {
   const st = useStore(settings);
   const acct = useStore(account);
@@ -820,55 +864,11 @@ export function Home() {
       </header>
       <Greeting me={me} />
 
-      {homeOrder(st).map((id) => {
-        if (homeHidden(st).includes(id)) return null;
-        switch (id) {
-          case 'hero':
-            return <Hero key={id} />;
-          case 'continue':
-            return (
-              <Fragment key={id}>
-                <ContinueRow />
-                <ComeBackCard />
-                <FollowRow />
-                <WaitingRow />
-              </Fragment>
-            );
-          case 'upnext':
-            return <UpNextRow key={id} />;
-          case 'plan':
-            return <PlanRow key={id} />;
-          case 'rec':
-            return (
-              <Fragment key={id}>
-                <Row title="Recommended for you" subtitle={settings.get().tasteFiction ? "From your listening and ratings" : "Non-fiction from your listening and ratings"} icon="sparkle" cacheKey="homeRec" shuffle rec load={recommendedForYou} deps={[]} />
-                <TasteShelves />
-              </Fragment>
-            );
-          case 'new':
-            return <Row key={id} title="New releases" subtitle={`New in ${topicNames()}`} icon="flame" cacheKey="homeNew" shuffle rec load={newReleases} deps={[]} />;
-          case 'top':
-            return <Row key={id} title="Top titles this month" subtitle={`Best sellers in ${topicNames()}`} icon="star" cacheKey="homeTop" shuffle load={topThisMonth} deps={[]} />;
-          case 'cats':
-            return <CategoryTiles key={id} />;
-          case 'sources':
-            return (
-              <Fragment key={id}>
-                <YourBooks />
-                {/* Every service its own rows (TorBox, Real-Debrid, the phone… as Audiobookshelf). */}
-                {sourceOrder().map((k) => (
-                    <Fragment key={k}>{blocks[k]}</Fragment>
-                  ))}
-              </Fragment>
-            );
-          default:
-            return null;
-        }
-      })}
-      <button class="btn ghost-wide home-customise" onClick={() => setEditing(true)}>
-        <Icon name="grid" size={16} /> Customise Home
-      </button>
-      {editing && <HomeEditor onClose={() => setEditing(false)} />}
+      <ContinueRow />
+      <ComeBackCard />
+      <FollowRow />
+      <WaitingRow />
+      <NewEpisodesRow />
       <div class="footer-space" />
     </div>
   );
