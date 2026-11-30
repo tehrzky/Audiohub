@@ -326,6 +326,7 @@ export function FullPlayer() {
           class="icon-btn"
           onClick={() => {
             nav.closeOverlay();
+            if (s.book.source === 'pod') return nav.push('podcast', { show: { feedUrl: s.book.feedUrl, title: s.book.author || '' } });
             nav.push('book', { book: s.book });
           }}
           aria-label="Details"
@@ -353,15 +354,23 @@ export function FullPlayer() {
       <div class="fp-meta">
         <ChapterLeft chapters={chapters} g={g} rate={s.rate} />
         <h2>{s.book.title}</h2>
-        <p>
+        <p
+          class={s.book.source === 'pod' ? 'fp-show-link' : ''}
+          role={s.book.source === 'pod' ? 'button' : undefined}
+          onClick={s.book.source === 'pod' ? () => (nav.closeOverlay(), nav.push('podcast', { show: { feedUrl: s.book.feedUrl, title: s.book.author || '' } })) : undefined}
+        >
           {s.book.author}
           {s.book.narrator ? ` · read by ${String(s.book.narrator).split(',')[0]}` : ''}
         </p>
         {/* Chapter (one tap to the list) and X-Ray, as pills. */}
         <div class="fp-pills">
-          {chapters.length > 1 ? (
+          {s.book.source === 'pod' ? (
+            <button class="fp-chapters" onClick={() => (nav.closeOverlay(), nav.push('podcast', { show: { feedUrl: s.book.feedUrl, title: s.book.author || '' } }))}>
+              <Icon name="podcast" size={15} />
+              <span>Episodes</span>
+            </button>
+          ) : chapters.length > 1 ? (
             <button class="fp-chapters mo-flash" key={chapterLabel(chapters, g)} onClick={() => setSheet('chapters')}>
-              <Icon name="list" size={15} />
               <span class="fp-ch-label">{chapterLabel(chapters, g)}</span>
             </button>
           ) : (
