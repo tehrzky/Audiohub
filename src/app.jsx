@@ -37,7 +37,7 @@ import { Book } from './screens/Book.jsx';
 import { Browse } from './screens/Browse.jsx';
 import { Reader } from './screens/Reader.jsx';
 import { Shelf } from './screens/Shelf.jsx';
-import { Podcasts, Podcast } from './screens/Podcasts.jsx';
+import { Podcast } from './screens/Podcasts.jsx';
 import { PullToRefresh } from './components/pull-refresh.jsx';
 import { clearHttpCache } from './lib/http.js';
 import { cloud, hc } from './sources/index.js';
@@ -50,15 +50,15 @@ import { parseQuoteLink, openSharedQuote } from './lib/quoteshare.js';
 // Comic downloads still going when the app closed: watched again, added to Comics when done.
 import './lib/comicdl.js';
 import './lib/appwait.js'; // books waiting in your torrent app play when they arrive
+import './glass.css';
 
 const TABS = [
   ['home', 'Home', 'home'],
   ['discover', 'Discover', 'search'],
-  ['podcasts', 'Podcasts', 'podcast'],
   ['library', 'Library', 'library'],
   ['settings', 'Settings', 'settings'],
 ];
-const ROOTS = { home: Home, discover: Discover, podcasts: Podcasts, library: Library, tracker: Settings, settings: Settings }; // tracker: the old tab, now in Settings
+const ROOTS = { home: Home, discover: Discover, podcasts: Library, library: Library, tracker: Settings, settings: Settings }; // podcasts root: old deep links land on Library
 // Playback errors go in the problem-report log (Settings → Report a problem).
 let lastPlayerError = '';
 player.subscribe((s) => {
@@ -170,7 +170,7 @@ export function App() {
         <>
           <MiniPlayer />
           <nav class="tabbar">
-            {TABS.filter(([k]) => k !== 'podcasts' || st.podcastsTab !== false).map(([k, label, icon]) => (
+            {TABS.map(([k, label, icon]) => (
               <button class={route.tab === k ? 'on' : ''} onClick={() => nav.tab(k)}>
                 <Icon name={icon} size={22} />
                 <span>{label}</span>
