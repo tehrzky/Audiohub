@@ -195,16 +195,22 @@ export async function refreshAll({ fresh = false } = {}) {
 // ---------------------------------------------------------------- episodes
 export const isPlayed = (ep) => !!podcasts.get().played[ep.uid] || !!progress.get()[ep.uid]?.finished;
 
-export function markPlayed(ep, on = true) {
+export function markPlayed(ep, played = true) {
   podcasts.set((p) => {
-    const played = { ...p.played };
-    if (on) played[ep.uid] = Date.now();
-    else delete played[ep.uid];
-    // Keep the synced list small.
-    const keys = Object.keys(played);
-    if (keys.length > 3000) keys.sort((a, b) => played[a] - played[b]).slice(0, keys.length - 3000).forEach((k) => delete played[k]);
-    return { ...p, played, queue: on ? p.queue.filter((q) => q.uid !== ep.uid) : p.queue };
+    const playedMap = { ...p.played };
+    if (played) playedMap[ep.uid] = Date.now();
+    else delete playedMap[ep.uid];
+    return { ...p, played: playedMap };
   });
+  if (played) {
+    // Clear the episode's saved position too: its bar and "in progress" state disappear everywhere.
+    progress.set((all) => {
+      if (!all[ep.uid]) return all;
+      const next = { ...all };
+      delete next[ep.uid];
+      return next;
+    });
+  }
 }
 
 const slim = (ep, podcast) => ({ uid: ep.uid, feedUrl: ep.feedUrl, title: ep.title, url: ep.url, duration: ep.duration, date: ep.date, image: ep.image || podcast?.cover || '', show: podcast?.title || ep.show || '' });
